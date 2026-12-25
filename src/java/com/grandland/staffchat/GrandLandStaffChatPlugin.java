@@ -60,7 +60,7 @@ public final class GrandLandStaffChatPlugin extends JavaPlugin implements Listen
         this.staffChannelId = getConfig().getString("staff-channel-id", "1584703388401147934").trim();
         this.staffPermission = getConfig().getString("staff-permission", "cmi.command.staffmsg").trim();
         this.discordToMcFormat = getConfig().getString("discord-to-mc-format", "&8[&cStaff &9Discord&8] &e%user%&7: &f%message%");
-        this.mcToDiscordFormat = getConfig().getString("mc-to-discord-format", "**[MC Staff] %user%:** %message%");
+        this.mcToDiscordFormat = getConfig().getString("mc-to-discord-format", "**[MC] %user%:** %message%");
     }
 
     // -------------------- MC -> Discord (CMIStaffMessageEvent) --------------------
@@ -80,7 +80,9 @@ public final class GrandLandStaffChatPlugin extends JavaPlugin implements Listen
                     if (rawMsg == null || rawMsg.trim().isEmpty()) return;
 
                     String senderName = sender != null ? sender.getName() : "Console";
-                    String cleanMsg = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', rawMsg)).trim();
+                    String strippedHex = rawMsg.replaceAll("\\{#[0-9a-fA-F]{6}\\}", "").replaceAll("&#[0-9a-fA-F]{6}", "");
+                    String cleanMsg = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', strippedHex)).trim();
+                    cleanMsg = stripCmiStaffPrefix(cleanMsg, senderName);
                     if (cleanMsg.isEmpty()) return;
 
                     String formatted = mcToDiscordFormat
@@ -228,6 +230,37 @@ public final class GrandLandStaffChatPlugin extends JavaPlugin implements Listen
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static String stripCmiStaffPrefix(String msg, String senderName) {
+        String s = msg.trim();
+        // CMIStaffMessageEvent#getMessage() includes CMI's formatted prefix, e.g. "[Staff][[OffDuty-Admin] TimecastLIVE] hello"
+        if (s.regionMatches(true, 0, "[Staff]", 0, 7)) {
+            s = s.substring(7).trim();
+            if (s.startsWith("[")) {
+                int depth = 0;
+                int closeIdx = -1;
+                for (int i = 0; i < s.length(); i++) {
+                    char c = s.charAt(i);
+                    if (c == '[') depth++;
+                    else if (c == ']') {
+                        depth--;
+                        if (depth == 0) {
+                            closeIdx = i;
+                            break;
+                        }
+                    }
+                }
+                if (closeIdx > 0) {
+                    String inside = s.substring(1, closeIdx);
+                    if (inside.toLowerCase().contains(senderName.toLowerCase()) || inside.startsWith("[")) {
+                        s = s.substring(closeIdx + 1).trim();
+                        if (s.startsWith(":")) s = s.substring(1).trim();
+                    }
+                }
+            }
+        }
+        return s;
     }
 
     private static String escapeDiscord(String s) {

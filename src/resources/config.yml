@@ -9,4 +9,4 @@ staff-permission: "cmi.command.staffmsg"
 discord-to-mc-format: "&8[&cStaff &9Discord&8] &e%user%&7: &f%message%"
 
 # Format posted to Discord #staff-chat when someone uses /sc or /staffmsg in Minecraft
-mc-to-discord-format: "**[MC Staff] %user%:** %message%"
+mc-to-discord-format: "**[MC] %user%:** %message%"
