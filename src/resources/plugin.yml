@@ -1,0 +1,9 @@
+name: GrandLandStaffChat
+version: 1.0.0
+main: com.grandland.staffchat.GrandLandStaffChatPlugin
+api-version: '1.21'
+softdepend:
+  - CMI
+  - DiscordSRV
+description: Two-way bridge between CMI Staff Chat (/sc, /staffmsg) and Discord #staff-chat via DiscordSRV
+author: GrandLand

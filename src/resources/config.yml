@@ -1,0 +1,12 @@
+# GrandLandStaffChat Configuration
+# Discord #staff-chat channel ID
+staff-channel-id: "1584703388401147934"
+
+# Permission required in Minecraft to receive Discord -> MC staff chat messages
+staff-permission: "cmi.command.staffmsg"
+
+# Format shown to online staff in Minecraft when someone posts in Discord #staff-chat
+discord-to-mc-format: "&8[&cStaff &9Discord&8] &e%user%&7: &f%message%"
+
+# Format posted to Discord #staff-chat when someone uses /sc or /staffmsg in Minecraft
+mc-to-discord-format: "**[MC Staff] %user%:** %message%"
