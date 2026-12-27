@@ -1,4 +1,4 @@
-# GrandLandStaffChat
+# GrandLandStaffChat (`v1.0.1`)
 
 Lightweight two-way bridge (pure Java 17 / Paper API, zero NMS, zero compile-time plugin dependencies) connecting **CMI Staff Chat** (`/sc`, `/staffmsg`) with Discord's `#staff-chat` channel via **DiscordSRV**.
 
@@ -10,4 +10,4 @@ Lightweight two-way bridge (pure Java 17 / Paper API, zero NMS, zero compile-tim
 ```bash
 node build.mjs
 ```
-Produces `dist/GrandLandStaffChat-1.0.0.jar`.
+Produces `dist/GrandLandStaffChat-1.0.1.jar`.
