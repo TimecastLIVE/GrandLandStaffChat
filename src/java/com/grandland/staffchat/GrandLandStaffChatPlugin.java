@@ -4,7 +4,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
+import org.bukkit.command.CommandMap;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginIdentifiableCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -19,6 +21,7 @@ import java.lang.reflect.Proxy;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 public final class GrandLandStaffChatPlugin extends JavaPlugin implements Listener {
@@ -136,18 +139,23 @@ public final class GrandLandStaffChatPlugin extends JavaPlugin implements Listen
         raw = raw.trim();
         if (!raw.startsWith("/") || raw.length() < 2) return;
 
-        boolean isWorldEdit = raw.startsWith("//");
-        if (isWorldEdit) {
-            if (!logWorldEditCommands) return;
+        String withoutSlash = raw.substring(1).trim();
+        if (withoutSlash.isEmpty()) return;
+        String[] parts = withoutSlash.split("\\s+");
+        String firstToken = parts[0].toLowerCase(Locale.ROOT);
+
+        boolean isDoubleSlash = raw.startsWith("//");
+        if (isDoubleSlash) {
+            if (!logWorldEditCommands || !isWorldEditCommand(firstToken)) return;
         } else {
-            String withoutSlash = raw.substring(1).trim();
-            if (withoutSlash.isEmpty()) return;
-            String[] parts = withoutSlash.split("\\s+");
             String root = stripNamespace(parts[0]).toLowerCase(Locale.ROOT);
             String rootSub = parts.length >= 2 ? root + " " + parts[1].toLowerCase(Locale.ROOT) : "";
 
             if (matchesAny(excludedCommands, root, rootSub)) return;
-            if (!matchesAny(loggedCommands, root, rootSub)) return;
+            boolean namespacedWorldEdit = logWorldEditCommands
+                && (firstToken.startsWith("worldedit:") || firstToken.startsWith("fastasyncworldedit:"))
+                && isWorldEditCommand(firstToken);
+            if (!namespacedWorldEdit && !matchesAny(loggedCommands, root, rootSub)) return;
         }
 
         Location loc = player.getLocation();
@@ -162,6 +170,25 @@ public final class GrandLandStaffChatPlugin extends JavaPlugin implements Listen
             .replace("%command%", safeCommand);
 
         sendToDiscordChannel(staffLogsChannelId, formatted, "#staff-logs");
+    }
+
+    private boolean isWorldEditCommand(String commandLabel) {
+        CommandMap map = Bukkit.getCommandMap();
+        if (map == null) return false;
+        Command cmd = map.getCommand(commandLabel);
+        if (cmd == null) return false;
+        if (cmd instanceof PluginIdentifiableCommand pic) {
+            String pluginName = pic.getPlugin().getName();
+            return "FastAsyncWorldEdit".equalsIgnoreCase(pluginName)
+                || "WorldEdit".equalsIgnoreCase(pluginName);
+        }
+        String className = cmd.getClass().getName().toLowerCase(Locale.ROOT);
+        if (className.contains("worldedit") || className.contains("fawe")) {
+            return true;
+        }
+        Map<String, Command> known = map.getKnownCommands();
+        return known.containsKey("fastasyncworldedit:" + commandLabel)
+            || known.containsKey("worldedit:" + commandLabel);
     }
 
     private static String normalizePattern(String s) {
