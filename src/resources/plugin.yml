@@ -1,9 +1,18 @@
 name: GrandLandStaffChat
-version: 1.0.1
+version: 1.1.0
 main: com.grandland.staffchat.GrandLandStaffChatPlugin
 api-version: '1.21'
 softdepend:
   - CMI
   - DiscordSRV
-description: Two-way bridge between CMI Staff Chat (/sc, /staffmsg) and Discord #staff-chat via DiscordSRV
+description: Two-way bridge between CMI Staff Chat (/sc, /staffmsg) and Discord #staff-chat, plus staff/admin command audit logging to #staff-logs via DiscordSRV
 author: GrandLand
+commands:
+  staffchat:
+    description: Reload GrandLandStaffChat configuration
+    usage: /staffchat reload
+    permission: grandlandstaffchat.admin
+permissions:
+  grandlandstaffchat.admin:
+    description: Allows reloading GrandLandStaffChat
+    default: op
