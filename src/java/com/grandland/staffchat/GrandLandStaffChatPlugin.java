@@ -16,8 +16,15 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.plugin.EventExecutor;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStreamWriter;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -33,6 +40,11 @@ public final class GrandLandStaffChatPlugin extends JavaPlugin implements Listen
 
     private String staffLogsChannelId;
     private boolean logCommands;
+    private boolean logCommandsToFile;
+    private boolean discordLogModCommands;
+    private boolean excludeAdminFromDiscord;
+    private Set<String> adminExcludePermissions = new HashSet<>();
+    private File commandAuditFile;
     private String commandLogPermission;
     private String commandLogFormat;
     private boolean logWorldEditCommands;
@@ -85,6 +97,23 @@ public final class GrandLandStaffChatPlugin extends JavaPlugin implements Listen
 
         this.staffLogsChannelId = getConfig().getString("staff-logs-channel-id", "1586856505876029530").trim();
         this.logCommands = getConfig().getBoolean("log-commands", true);
+        this.logCommandsToFile = getConfig().getBoolean("log-commands-to-file", true);
+        this.discordLogModCommands = getConfig().getBoolean("discord-log-mod-commands", true);
+        this.excludeAdminFromDiscord = getConfig().getBoolean("exclude-admin-from-discord", true);
+        Set<String> adminPerms = new HashSet<>();
+        List<String> adminPermList = getConfig().getStringList("admin-exclude-permissions");
+        if (adminPermList.isEmpty()) {
+            adminPerms.add("group.admin");
+            adminPerms.add("group.offduty-admin");
+            adminPerms.add("grandlandstaffchat.admin");
+        } else {
+            for (String p : adminPermList) {
+                if (p != null && !p.isBlank()) adminPerms.add(p.trim());
+            }
+        }
+        this.adminExcludePermissions = adminPerms;
+        if (!getDataFolder().exists()) getDataFolder().mkdirs();
+        this.commandAuditFile = new File(getDataFolder(), "command-audit.jsonl");
         this.commandLogPermission = getConfig().getString("command-log-permission", "cmi.command.staffmsg").trim();
         this.commandLogFormat = getConfig().getString("command-log-format",
             "🛡️ **[MC] %user%** (`%world%` %x%, %y%, %z%): `%command%`");
@@ -116,7 +145,9 @@ public final class GrandLandStaffChatPlugin extends JavaPlugin implements Listen
         }
         if (args.length == 1 && "reload".equalsIgnoreCase(args[0])) {
             loadSettings();
-            sender.sendMessage(ChatColor.GREEN + "GrandLandStaffChat reloaded (log-commands=" + logCommands
+            sender.sendMessage(ChatColor.GREEN + "GrandLandStaffChat reloaded (file-log=" + logCommandsToFile
+                + ", discord-mod-log=" + (logCommands || discordLogModCommands)
+                + ", exclude-admin-discord=" + excludeAdminFromDiscord
                 + ", logged-patterns=" + loggedCommands.size()
                 + ", excluded-patterns=" + excludedCommands.size() + ").");
             return true;
@@ -129,7 +160,7 @@ public final class GrandLandStaffChatPlugin extends JavaPlugin implements Listen
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
-        if (!logCommands || staffLogsChannelId.isEmpty()) return;
+        if (!logCommandsToFile && !logCommands && !discordLogModCommands) return;
 
         Player player = event.getPlayer();
         if (!player.isOp() && !player.hasPermission(commandLogPermission)) return;
@@ -161,6 +192,18 @@ public final class GrandLandStaffChatPlugin extends JavaPlugin implements Listen
         Location loc = player.getLocation();
         String worldName = loc.getWorld() != null ? loc.getWorld().getName() : "unknown";
         String safeCommand = raw.replace("`", "'");
+        boolean isAdmin = isAdminPlayer(player);
+
+        if (logCommandsToFile && commandAuditFile != null) {
+            appendCommandAudit(player.getName(), isAdmin ? "admin" : "staff", worldName,
+                loc.getBlockX(), loc.getBlockY(), loc.getBlockZ(), safeCommand);
+        }
+
+        boolean shouldPostDiscord = (logCommands || discordLogModCommands)
+            && !staffLogsChannelId.isEmpty()
+            && !(excludeAdminFromDiscord && isAdmin);
+        if (!shouldPostDiscord) return;
+
         String formatted = commandLogFormat
             .replace("%user%", escapeDiscord(player.getName()))
             .replace("%world%", worldName)
@@ -170,6 +213,34 @@ public final class GrandLandStaffChatPlugin extends JavaPlugin implements Listen
             .replace("%command%", safeCommand);
 
         sendToDiscordChannel(staffLogsChannelId, formatted, "#staff-logs");
+    }
+
+    private boolean isAdminPlayer(Player player) {
+        if (player.isOp()) return true;
+        for (String perm : adminExcludePermissions) {
+            if (player.hasPermission(perm)) return true;
+        }
+        return false;
+    }
+
+    private synchronized void appendCommandAudit(String user, String role, String world, int x, int y, int z, String command) {
+        String line = "{\"t\":\"" + Instant.now().toString() + "\""
+            + ",\"user\":\"" + jsonEsc(user) + "\""
+            + ",\"role\":\"" + jsonEsc(role) + "\""
+            + ",\"world\":\"" + jsonEsc(world) + "\""
+            + ",\"x\":" + x + ",\"y\":" + y + ",\"z\":" + z
+            + ",\"command\":\"" + jsonEsc(command) + "\"}";
+        try (BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(commandAuditFile, true), StandardCharsets.UTF_8))) {
+            bw.write(line);
+            bw.newLine();
+        } catch (IOException e) {
+            getLogger().warning("Failed writing command-audit.jsonl: " + e.getMessage());
+        }
+    }
+
+    private static String jsonEsc(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "");
     }
 
     private boolean isWorldEditCommand(String commandLabel) {

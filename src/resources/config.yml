@@ -15,8 +15,22 @@ mc-to-discord-format: "**[MC] %user%:** %message%"
 # Private admin-only Discord channel ID for logging staff & admin commands
 staff-logs-channel-id: "1586856505876029530"
 
-# Enable or disable in-game staff/admin command logging to #staff-logs
+# Legacy toggle for Discord #staff-logs command logging (kept compatible with v1.1.x)
 log-commands: true
+
+# Always write ALL matched staff & admin commands to plugins/GrandLandStaffChat/command-audit.jsonl
+# so the Website Admin Staff Log shows both Admin and Mod/JrMod activity.
+log-commands-to-file: true
+
+# Post Moderator & JrMod commands to Discord #staff-logs (even if legacy log-commands is false)
+discord-log-mod-commands: true
+
+# Exclude Admin actions & commands from Discord #staff-logs (still recorded in command-audit.jsonl for the website!)
+exclude-admin-from-discord: true
+admin-exclude-permissions:
+  - "group.admin"
+  - "group.offduty-admin"
+  - "grandlandstaffchat.admin"
 
 # Players with this permission (or OP) have matching commands logged
 command-log-permission: "cmi.command.staffmsg"
